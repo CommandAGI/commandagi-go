@@ -5,7 +5,7 @@ Official Go SDK for [commandAGI](https://commandagi.com) — Command the AGI wit
 ## Installation
 
 ```bash
-go get github.com/commandAGI/commandagi-go
+go get github.com/commandAGI/commandagi-go@main
 ```
 
 ## Quick Start
