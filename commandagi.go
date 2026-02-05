@@ -12,7 +12,7 @@ import (
 )
 
 const (
-	defaultBaseURL = "https://api.commandagi.com"
+	defaultBaseURL = "https://commandagi.com"
 	userAgent      = "commandagi-go/0.1.0"
 )
 
@@ -57,63 +57,117 @@ func NewClient(cfg Config) (*Client, error) {
 
 // Profile represents a taste profile.
 type Profile struct {
-	ID        string         `json:"id"`
-	Name      string         `json:"name"`
-	Version   string         `json:"version"`
-	Branch    string         `json:"branch"`
-	CreatedAt string         `json:"created_at"`
-	UpdatedAt string         `json:"updated_at"`
-	Stats     ProfileStats   `json:"stats"`
-	Scoring   ProfileScoring `json:"scoring"`
-}
-
-// ProfileStats holds profile statistics.
-type ProfileStats struct {
-	TotalLabels      int      `json:"total_labels"`
-	TotalComparisons int      `json:"total_comparisons"`
-	Dimensions       []string `json:"dimensions"`
-}
-
-// ProfileScoring holds scoring model info.
-type ProfileScoring struct {
-	Model      string  `json:"model"`
-	Confidence float64 `json:"confidence"`
+	ID            string   `json:"id"`
+	ProjectID     string   `json:"projectId"`
+	Name          string   `json:"name"`
+	Seed          string   `json:"seed"`
+	Version       int      `json:"version,omitempty"`
+	Constraints   []any    `json:"constraints,omitempty"`
+	Exemplars     []any    `json:"exemplars,omitempty"`
+	Comparisons   []any    `json:"comparisons,omitempty"`
+	PromptSummary *string  `json:"promptSummary,omitempty"`
+	CreatedAt     *string  `json:"createdAt,omitempty"`
+	UpdatedAt     *string  `json:"updatedAt,omitempty"`
 }
 
 // ProfileCreateParams holds parameters for creating a profile.
 type ProfileCreateParams struct {
-	Name        string `json:"name"`
-	Description string `json:"description,omitempty"`
+	ProjectID string `json:"projectId"`
+	Name      string `json:"name"`
+	Seed      string `json:"seed,omitempty"`
 }
 
 // ProfileUpdateParams holds parameters for updating a profile.
 type ProfileUpdateParams struct {
-	Name        string `json:"name,omitempty"`
-	Description string `json:"description,omitempty"`
+	Name          string `json:"name,omitempty"`
+	Seed          string `json:"seed,omitempty"`
+	Constraints   []any  `json:"constraints,omitempty"`
+	Exemplars     []any  `json:"exemplars,omitempty"`
+	Comparisons   []any  `json:"comparisons,omitempty"`
+	PromptSummary string `json:"promptSummary,omitempty"`
+}
+
+// ProfileListResponse wraps the list profiles response.
+type ProfileListResponse struct {
+	Profiles []Profile `json:"profiles"`
 }
 
 // EvalParams holds parameters for evaluating content.
 type EvalParams struct {
-	FrameURL   string   `json:"frame_url"`
-	Dimensions []string `json:"dimensions,omitempty"`
+	FrameURL  string    `json:"frameUrl"`
+	Embedding []float64 `json:"embedding,omitempty"`
 }
 
 // EvalResult holds the result of an evaluation.
 type EvalResult struct {
-	Score      float64            `json:"score"`
-	Confidence float64            `json:"confidence"`
-	Dimensions map[string]float64 `json:"dimensions,omitempty"`
+	Score      float64     `json:"score"`
+	Confidence float64     `json:"confidence"`
+	Details    EvalDetails `json:"details"`
+}
+
+// EvalDetails holds detailed scoring information.
+type EvalDetails struct {
+	LatentScore        *float64 `json:"latentScore"`
+	ConstraintMatch    int      `json:"constraintMatch"`
+	ExemplarSimilarity *float64 `json:"exemplarSimilarity"`
+}
+
+// ExportResult holds the result of a full profile export.
+type ExportResult struct {
+	ID            string         `json:"id"`
+	ProjectID     string         `json:"projectId"`
+	Name          string         `json:"name"`
+	Seed          *string        `json:"seed"`
+	Version       int            `json:"version"`
+	Constraints   []any          `json:"constraints"`
+	Exemplars     []any          `json:"exemplars"`
+	Comparisons   []any          `json:"comparisons"`
+	PromptSummary *string        `json:"promptSummary"`
+	Metadata      ExportMetadata `json:"metadata"`
+}
+
+// ExportMetadata holds export metadata.
+type ExportMetadata struct {
+	CreatedAt  *string `json:"createdAt"`
+	UpdatedAt  *string `json:"updatedAt"`
+	ExportedAt string  `json:"exportedAt"`
+	Version    string  `json:"version"`
+}
+
+// ExportMinimalResult holds the result of a minimal profile export.
+type ExportMinimalResult struct {
+	ID         string                 `json:"id"`
+	Name       string                 `json:"name"`
+	Seed       *string                `json:"seed"`
+	Snapshot   ExportMinimalSnapshot  `json:"snapshot"`
+	ExportedAt string                 `json:"exportedAt"`
+}
+
+// ExportMinimalSnapshot holds the snapshot counts.
+type ExportMinimalSnapshot struct {
+	PromptSummary   *string `json:"promptSummary"`
+	ExemplarCount   int     `json:"exemplarCount"`
+	ComparisonCount int     `json:"comparisonCount"`
+	ConstraintCount int     `json:"constraintCount"`
+}
+
+// DeleteResult holds the response from deleting a profile.
+type DeleteResult struct {
+	Success bool `json:"success"`
 }
 
 // APIError represents an API error response.
 type APIError struct {
-	Error   string `json:"error"`
-	Message string `json:"message"`
-	Status  int    `json:"status"`
+	ErrorType string `json:"error"`
+	Message   string `json:"message"`
+	Status    int    `json:"-"`
 }
 
 func (e *APIError) Error() string {
-	return fmt.Sprintf("%s: %s", e.Error, e.Message)
+	if e.Message != "" {
+		return fmt.Sprintf("%s: %s", e.ErrorType, e.Message)
+	}
+	return e.ErrorType
 }
 
 func (c *Client) doRequest(method, path string, body interface{}, result interface{}) error {
@@ -167,7 +221,7 @@ func (c *Client) doRequest(method, path string, body interface{}, result interfa
 // CreateProfile creates a new taste profile.
 func (c *Client) CreateProfile(params ProfileCreateParams) (*Profile, error) {
 	var profile Profile
-	if err := c.doRequest("POST", "/v1/profiles", params, &profile); err != nil {
+	if err := c.doRequest("POST", "/api/v1/profiles", params, &profile); err != nil {
 		return nil, err
 	}
 	return &profile, nil
@@ -176,7 +230,7 @@ func (c *Client) CreateProfile(params ProfileCreateParams) (*Profile, error) {
 // GetProfile retrieves a profile by ID.
 func (c *Client) GetProfile(id string) (*Profile, error) {
 	var profile Profile
-	if err := c.doRequest("GET", "/v1/profiles/"+id, nil, &profile); err != nil {
+	if err := c.doRequest("GET", "/api/v1/profiles/"+id, nil, &profile); err != nil {
 		return nil, err
 	}
 	return &profile, nil
@@ -185,7 +239,7 @@ func (c *Client) GetProfile(id string) (*Profile, error) {
 // UpdateProfile updates a profile.
 func (c *Client) UpdateProfile(id string, params ProfileUpdateParams) (*Profile, error) {
 	var profile Profile
-	if err := c.doRequest("PATCH", "/v1/profiles/"+id, params, &profile); err != nil {
+	if err := c.doRequest("PATCH", "/api/v1/profiles/"+id, params, &profile); err != nil {
 		return nil, err
 	}
 	return &profile, nil
@@ -193,22 +247,46 @@ func (c *Client) UpdateProfile(id string, params ProfileUpdateParams) (*Profile,
 
 // DeleteProfile deletes a profile.
 func (c *Client) DeleteProfile(id string) error {
-	return c.doRequest("DELETE", "/v1/profiles/"+id, nil, nil)
+	var result DeleteResult
+	return c.doRequest("DELETE", "/api/v1/profiles/"+id, nil, &result)
 }
 
-// ListProfiles lists all profiles.
-func (c *Client) ListProfiles() ([]Profile, error) {
-	var profiles []Profile
-	if err := c.doRequest("GET", "/v1/profiles", nil, &profiles); err != nil {
+// ListProfiles lists all profiles for the authenticated user.
+// Optionally filter by projectID (pass empty string for all).
+func (c *Client) ListProfiles(projectID string) ([]Profile, error) {
+	path := "/api/v1/profiles"
+	if projectID != "" {
+		path += "?projectId=" + projectID
+	}
+	var resp ProfileListResponse
+	if err := c.doRequest("GET", path, nil, &resp); err != nil {
 		return nil, err
 	}
-	return profiles, nil
+	return resp.Profiles, nil
 }
 
 // Eval evaluates content against a profile.
 func (c *Client) Eval(profileID string, params EvalParams) (*EvalResult, error) {
 	var result EvalResult
-	if err := c.doRequest("POST", "/v1/profiles/"+profileID+"/eval", params, &result); err != nil {
+	if err := c.doRequest("POST", "/api/v1/profiles/"+profileID+"/eval", params, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// Export exports a profile in full format.
+func (c *Client) Export(profileID string) (*ExportResult, error) {
+	var result ExportResult
+	if err := c.doRequest("GET", "/api/v1/profiles/"+profileID+"/export?format=json", nil, &result); err != nil {
+		return nil, err
+	}
+	return &result, nil
+}
+
+// ExportMinimal exports a profile in minimal format.
+func (c *Client) ExportMinimal(profileID string) (*ExportMinimalResult, error) {
+	var result ExportMinimalResult
+	if err := c.doRequest("GET", "/api/v1/profiles/"+profileID+"/export?format=minimal", nil, &result); err != nil {
 		return nil, err
 	}
 	return &result, nil
