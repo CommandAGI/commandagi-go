@@ -6,8 +6,8 @@ and control them, or bring your own robot online.
 > 🚧 **Early.** The HTTP control surface (launch / attach / stop, register-robot) is implemented; the
 > realtime stream/control path (`Observe` / `Act` / `Bridge.Run` over the WebSocket) is **TODO** —
 > the protocol is documented inline. For the full experience today use the
-> [Python](https://github.com/commandAGI/commandagi-python) or
-> [Node](https://github.com/commandAGI/commandagi-node) SDK, or the
+> [Python](https://github.com/CommandAGI/commandagi-sdk-python) or
+> [Node](https://github.com/CommandAGI/commandagi-sdk-typescript) SDK, or the
 > [HTTP + WebSocket API](https://commandagi.com/docs/robots) directly.
 
 ```bash
